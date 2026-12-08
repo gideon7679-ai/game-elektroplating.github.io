@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ElectroLab: Simulasi & Game Elektroplating</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --success: #22c55e;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+    h1 { margin: 0 0 5px; color: var(--accent); font-size: 1.8rem; }
+    p.subtitle { margin: 0 0 20px; color: var(--muted); font-size: 0.95rem; }
+    .container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      max-width: 960px;
+      width: 100%;
+    }
+    @media (max-width: 768px) {
+      .container { grid-template-columns: 1fr; }
+    }
+    .panel {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    }
+    canvas {
+      width: 100%;
+      height: 320px;
+      background: #0b1120;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      display: block;
+    }
+    .mission-box {
+      background: rgba(56, 189, 248, 0.1);
+      border-left: 4px solid var(--accent);
+      padding: 12px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+    }
+    .control-group { margin-bottom: 14px; }
+    label { display: flex; justify-content: space-between; font-size: 0.9rem; margin-bottom: 6px; }
+    select, input[type="range"] { width: 100%; cursor: pointer; }
+    select {
+      padding: 8px;
+      border-radius: 6px;
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid #475569;
+    }
+    .btn-group { display: flex; gap: 10px; margin-top: 16px; }
+    button {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .btn-start { background: var(--success); color: #052e16; }
+    .btn-start:hover { filter: brightness(1.1); }
+    .btn-reset { background: #475569; color: white; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 15px;
+      text-align: center;
+    }
+    .stat-card {
+      background: #0f172a;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+    }
+    .stat-card span { display: block; font-size: 0.75rem; color: var(--muted); }
+    .stat-card strong { font-size: 1.1rem; color: var(--accent); }
+    #feedback {
+      margin-top: 15px;
+      padding: 12px;
+      border-radius: 8px;
+      font-weight: 500;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>⚗️ ElectroLab: Simulasi Elektroplating</h1>
+  <p class="subtitle">Lapisi katoda sesuai target ketebalan & kualitas menggunakan hukum elektrolisis Faraday!</p>
+
+  <div class="container">
+    <!-- Panel Visualisasi Tangki Elektrolisis -->
+    <div class="panel">
+      <canvas id="tankCanvas" width="440" height="320"></canvas>
+      <div class="stats">
+        <div class="stat-card"><span>Waktu</span><strong id="timeDisplay">0.0 dtk</strong></div>
+        <div class="stat-card"><span>Massa Endapan</span><strong id="massDisplay">0.00 mg</strong></div>
+        <div class="stat-card"><span>Ketebalan</span><strong id="thickDisplay">0.0 µm</strong></div>
+      </div>
+      <div id="feedback"></div>
+    </div>
+
+    <!-- Panel Kontrol & Misi -->
+    <div class="panel">
+      <div class="mission-box">
+        <strong>🎯 Misi Saat Ini (Level <span id="levelNum">1</span>)</strong>
+        <p id="missionText" style="margin: 6px 0 0; font-size: 0.9rem;"></p>
+      </div>
+
+      <div class="control-group">
+        <label>Logam Anoda (+) & Larutan Elektrolit:</label>
+        <select id="metalSelect">
+          <option value="Cu">Tembaga (Cu) — Larutan CuSO₄</option>
+          <option value="Ag">Perak (Ag) — Larutan AgNO₃</option>
+          <option value="Au">Emas (Au) — Larutan AuCl₃</option>
+          <option value="Ni">Nikel (Ni) — Larutan NiSO₄</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label>Kuat Arus Listrik (I): <span id="ampVal">2.0 A</span></label>
+        <input type="range" id="ampSlider" min="0.5" max="10" step="0.5" value="2.0" />
+      </div>
+
+      <div class="control-group">
+        <label>Target Durasi Proses: <span id="durVal">10 detik</span></label>
+        <input type="range" id="durSlider" min="3" max="20" step="1" value="10" />
+      </div>
+
+      <div style="font-size: 0.82rem; color: var(--muted); background: #0f172a; padding: 10px; border-radius: 6px;">
+        💡 <strong>Tips Kimia:</strong> Jika arus terlalu tinggi (&gt; 6.0 A), endapan menjadi kasar dan gosong (dendritik). Gunakan arus stabil untuk hasil mengilap!
+      </div>
+
+      <div class="btn-group">
+        <button class="btn-start" id="startBtn">⚡ Mulai Proses</button>
+        <button class="btn-reset" id="nextBtn" style="display:none; background:#38bdf8; color:#0f172a;">Misi Berikutnya ➔</button>
+        <button class="btn-reset" id="resetBtn">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Data Konstanta Kimia (Ar = Massa Atom Relatif, n = Valensi elektron, rho = massa jenis g/cm3, color = warna logam)
+    const METALS = {
+      Cu: { name: "Tembaga (Cu)", Ar: 63.55, n: 2, rho: 8.96, color: "#d97706", liquid: "rgba(14, 165, 233, 0.25)", maxSafeAmp: 6.0 },
+      Ag: { name: "Perak (Ag)", Ar: 107.87, n: 1, rho: 10.49, color: "#e2e8f0", liquid: "rgba(203, 213, 225, 0.2)", maxSafeAmp: 5.0 },
+      Au: { name: "Emas (Au)", Ar: 196.97, n: 3, rho: 19.30, color: "#facc15", liquid: "rgba(250, 204, 21, 0.18)", maxSafeAmp: 4.5 },
+      Ni: { name: "Nikel (Ni)", Ar: 58.69, n: 2, rho: 8.90, color: "#94a3b8", liquid: "rgba(34, 197, 94, 0.2)", maxSafeAmp: 6.5 }
+    };
+
+    const MISSIONS = [
+      { metal: "Cu", targetThick: 15, tolerance: 4, desc: "Lapisi kunci besi dengan <strong>Tembaga (Cu)</strong> setebal <strong>15 µm (±4 µm)</strong> dengan kualitas halus." },
+      { metal: "Ag", targetThick: 25, tolerance: 5, desc: "Lapisi sendok logam dengan <strong>Perak (Ag)</strong> setebal <strong>25 µm (±5 µm)</strong> tanpa gosong." },
+      { metal: "Au", targetThick: 18, tolerance: 3.5, desc: "Lapisi konektor elektronik dengan <strong>Emas (Au)</strong> setebal <strong>18 µm (±3.5 µm)</strong>." },
+      { metal: "Ni", targetThick: 30, tolerance: 5, desc: "Lapisi komponen mesin dengan <strong>Nikel (Ni)</strong> anti karat setebal <strong>30 µm (±5 µm)</strong>." }
+    ];
+
+    let currentLevel = 0;
+    let isRunning = false;
+    let elapsed = 0;
+    let ions = [];
+    let animFrame;
+
+    // Elemen DOM
+    const canvas = document.getElementById("tankCanvas");
+    const ctx = canvas.getContext("2d");
+    const metalSelect = document.getElementById("metalSelect");
+    const ampSlider = document.getElementById("ampSlider");
+    const durSlider = document.getElementById("durSlider");
+    const ampVal = document.getElementById("ampVal");
+    const durVal = document.getElementById("durVal");
+    const startBtn = document.getElementById("startBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const feedback = document.getElementById("feedback");
+
+    function loadMission() {
+      const m = MISSIONS[currentLevel % MISSIONS.length];
+      document.getElementById("levelNum").textContent = currentLevel + 1;
+      document.getElementById("missionText").innerHTML = m.desc;
+      metalSelect.value = m.metal;
+      resetSimulation();
+    }
+
+    function initIons() {
+      ions = [];
+      for (let i = 0; i < 28; i++) {
+        ions.push({
+          x: 110 + Math.random() * 220,
+          y: 110 + Math.random() * 170,
+          r: 4 + Math.random() * 2
+        });
+      }
+    }
+
+    function calculateFaraday(metalKey, amp, seconds) {
+      // Skala waktu simulasi dipercepat (1 detik simulasi = 120 detik nyata agar gameplay seru)
+      const realSeconds = seconds * 120;
+      const mData = METALS[metalKey];
+      const F = 96485; // Konstanta Faraday
+      // Hukum Faraday I: m = (Ar * I * t) / (n * F) dalam gram
+      const massGrams = (mData.Ar * amp * realSeconds) / (mData.n * F);
+      const massMg = massGrams * 1000;
+      // Luas permukaan katoda diasumsikan 10 cm2 -> ketebalan (cm) = volume / luas -> konversi ke mikrometer (µm)
+      const areaCm2 = 10;
+      const thicknessUm = (massGrams / (mData.rho * areaCm2)) * 10000;
+      return { massMg, thicknessUm };
+    }
+
+    function drawTank(thicknessUm = 0, isBurnt = false) {
+      const metalKey = metalSelect.value;
+      const mData = METALS[metalKey];
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Kabel & Baterai
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(95, 70); ctx.lineTo(95, 30); ctx.lineTo(190, 30);
+      ctx.moveTo(345, 70); ctx.lineTo(345, 30); ctx.lineTo(250, 30);
+      ctx.stroke();
+
+      // Simbol Sumber Daya DC
+      ctx.fillStyle = "#334155";
+      ctx.fillRect(190, 15, 60, 30);
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillText("+  DC  -", 198, 34);
+
+      // Tangki Kaca
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(50, 80, 340, 210);
+
+      // Larutan Elektrolit
+      ctx.fillStyle = mData.liquid;
+      ctx.fillRect(52, 100, 336, 188);
+
+      // Anoda (+) di kiri (Logam pelapis murni)
+      const anodeShrink = Math.min(thicknessUm * 0.25, 12);
+      ctx.fillStyle = mData.color;
+      ctx.fillRect(80 + anodeShrink / 2, 70, 30 - anodeShrink, 180);
+      ctx.fillStyle = "#fff";
+      ctx.fillText("Anoda (+)", 68, 63);
+
